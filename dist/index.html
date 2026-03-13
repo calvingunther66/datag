@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="/assets/index-B-vUYOQf.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-B4HlXMsJ.css">
+  <script type="module" crossorigin src="/assets/index-Dm-GW62_.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-6WGs74uP.css">
 </head>
 <body>
   <div id="app">
@@ -36,7 +36,8 @@
             <button class="seg-btn active" data-type="explicit">z = f(x,y)</button>
             <button class="seg-btn" data-type="parametric-surface">Param Surface</button>
             <button class="seg-btn" data-type="parametric-curve">Param Curve</button>
-            <button class="seg-btn" data-type="nd">N-Dimensional</button>
+            <button class="seg-btn" data-type="nd">N-Dim</button>
+            <button class="seg-btn" data-type="encrypt">Encrypt</button>
           </div>
         </section>
 
@@ -170,6 +171,84 @@
                 <span class="toggle-track"></span>
               </label>
             </div>
+          </div>
+        </section>
+
+        <!-- ENCRYPTION INPUT -->
+        <section class="panel-section hidden" id="encrypt-input">
+          <label class="section-label">Mode</label>
+          <div class="segmented-control" id="encrypt-mode-control">
+            <button class="seg-btn active" data-encmode="encrypt">Encrypt</button>
+            <button class="seg-btn" data-encmode="decrypt">Decrypt</button>
+          </div>
+
+          <!-- ENCRYPT MODE -->
+          <div id="enc-encrypt-panel">
+            <label class="section-label" style="margin-top:12px">Dimensions</label>
+            <div class="input-group">
+              <span class="input-prefix">n =</span>
+              <input type="number" id="enc-dimensions" class="range-input" value="1000" min="100" max="10000" step="100" style="width:80px" />
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Chunk Size (bytes)</label>
+            <div class="input-group">
+              <span class="input-prefix">b =</span>
+              <input type="number" id="enc-chunk-size" class="range-input" value="4" min="1" max="16" step="1" style="width:60px" />
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Data to Encrypt</label>
+            <textarea id="enc-data-input" class="enc-textarea" placeholder="Enter text to encrypt..." rows="4"></textarea>
+
+            <button id="btn-encrypt" class="action-btn primary-btn" style="margin-top:10px">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2v4M5 4h6M4 7h8v7H4V7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Encrypt &amp; Visualize
+            </button>
+
+            <div id="enc-status" class="enc-status hidden">
+              <div class="enc-stat-row"><span>Key Fingerprint</span><span id="enc-fingerprint" class="enc-badge">—</span></div>
+              <div class="enc-stat-row"><span>Dimensions</span><span id="enc-dims-display">—</span></div>
+              <div class="enc-stat-row"><span>Data Points</span><span id="enc-points-display">—</span></div>
+              <div class="enc-stat-row"><span>Original Size</span><span id="enc-size-display">—</span></div>
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Export</label>
+            <div style="display:flex;gap:6px">
+              <button id="btn-export-key" class="action-btn secondary-btn" style="flex:1" disabled>
+                Export Key
+              </button>
+              <button id="btn-export-data" class="action-btn secondary-btn" style="flex:1" disabled>
+                Export Data
+              </button>
+            </div>
+          </div>
+
+          <!-- DECRYPT MODE -->
+          <div id="enc-decrypt-panel" class="hidden">
+            <label class="section-label" style="margin-top:12px">Import Key File</label>
+            <div class="file-drop-zone" id="key-drop-zone">
+              <input type="file" id="key-file-input" accept=".json" class="file-input-hidden" />
+              <span class="file-drop-text">Click or drop key .json</span>
+            </div>
+            <div id="key-status" class="enc-file-status hidden">
+              <span class="enc-badge" id="dec-key-fp">—</span> Key loaded
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Import Encrypted Data</label>
+            <div class="file-drop-zone" id="data-drop-zone">
+              <input type="file" id="data-file-input" accept=".json" class="file-input-hidden" />
+              <span class="file-drop-text">Click or drop data .json</span>
+            </div>
+            <div id="data-status" class="enc-file-status hidden">
+              <span id="dec-data-points">—</span> points loaded
+            </div>
+
+            <button id="btn-decrypt" class="action-btn primary-btn" style="margin-top:10px" disabled>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2v4M4 4h2M10 4h2M4 7h8v7H4V7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Decrypt
+            </button>
+
+            <label class="section-label" style="margin-top:12px">Decrypted Output</label>
+            <textarea id="enc-data-output" class="enc-textarea" placeholder="Decrypted text will appear here..." rows="4" readonly></textarea>
           </div>
         </section>
 

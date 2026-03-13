@@ -591,6 +591,102 @@ html, body {
   min-width: 36px;
 }
 
+/* ================= ENCRYPTION PANEL ================= */
+.enc-textarea {
+  width: 100%;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  outline: none;
+  resize: vertical;
+  min-height: 60px;
+  transition: var(--transition);
+}
+
+.enc-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.enc-textarea[readonly] {
+  color: var(--accent2);
+  background: rgba(0, 212, 170, 0.05);
+  border-color: rgba(0, 212, 170, 0.15);
+}
+
+.enc-status {
+  margin-top: 12px;
+  background: rgba(124, 106, 255, 0.06);
+  border: 1px solid rgba(124, 106, 255, 0.12);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.enc-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.enc-stat-row span:first-child {
+  font-weight: 500;
+}
+
+.enc-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  background: rgba(124, 106, 255, 0.12);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.file-drop-zone {
+  position: relative;
+  border: 2px dashed var(--input-border);
+  border-radius: var(--radius);
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.file-drop-zone:hover {
+  border-color: var(--accent);
+  background: rgba(124, 106, 255, 0.04);
+}
+
+.file-drop-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(124, 106, 255, 0.08);
+}
+
+.file-input-hidden {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-drop-text {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.enc-file-status {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--accent2);
+}
+
 /* ================= UTILITY ================= */
 .hidden {
   display: none !important;

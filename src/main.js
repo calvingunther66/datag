@@ -1,6 +1,6 @@
 /**
  * main.js — Application orchestration: UI ↔ mathEngine ↔ renderer
- * Supports 3D graphs (explicit, parametric) and N-dimensional visualization
+ * Supports 3D graphs, N-dimensional visualization, and N-D encryption
  */
 import * as THREE from 'three';
 import { Renderer, samplePalette } from './renderer.js';
@@ -14,6 +14,16 @@ import {
   generateTesseract,
   generate4DParametricSurface,
 } from './mathEngine.js';
+import {
+  generateKeySet,
+  encrypt,
+  decrypt,
+  projectTo3D,
+  exportKeySet,
+  importKeySet,
+  exportEncrypted,
+  importEncrypted,
+} from './ndCrypto.js';
 import './style.css';
 
 // ——————— PRESETS ———————
@@ -219,6 +229,31 @@ const errorToast = $('error-toast');
 const errorMsg = $('error-msg');
 const coordDisplay = $('coord-display');
 
+// Encrypt DOM refs
+const encryptInput = $('encrypt-input');
+const encryptModeControl = $('encrypt-mode-control');
+const encEncryptPanel = $('enc-encrypt-panel');
+const encDecryptPanel = $('enc-decrypt-panel');
+const encDimensions = $('enc-dimensions');
+const encChunkSize = $('enc-chunk-size');
+const encDataInput = $('enc-data-input');
+const encDataOutput = $('enc-data-output');
+const btnEncrypt = $('btn-encrypt');
+const btnDecrypt = $('btn-decrypt');
+const btnExportKey = $('btn-export-key');
+const btnExportData = $('btn-export-data');
+const encStatus = $('enc-status');
+const encFingerprint = $('enc-fingerprint');
+const encDimsDisplay = $('enc-dims-display');
+const encPointsDisplay = $('enc-points-display');
+const encSizeDisplay = $('enc-size-display');
+const keyFileInput = $('key-file-input');
+const dataFileInput = $('data-file-input');
+const keyStatus = $('key-status');
+const dataStatus = $('data-status');
+const decKeyFp = $('dec-key-fp');
+const decDataPoints = $('dec-data-points');
+
 // Range inputs
 const xMinInput = $('x-min'), xMaxInput = $('x-max');
 const yMinInput = $('y-min'), yMaxInput = $('y-max');
@@ -235,11 +270,18 @@ const rangeTRow = $('range-t-row');
 // ——————— STATE ———————
 let currentType = 'explicit';
 let currentNDMode = 'slice';
+let currentEncMode = 'encrypt';
 let isAnimating = false;
 let animationId = null;
 let animTime = 0;
 let rotAnimId = null;
 let isRotAnimating = false;
+
+// Encryption state
+let currentKeySet = null;
+let currentEncryptedData = null;
+let decKeySet = null;
+let decEncryptedData = null;
 
 // ——————— INIT RENDERER ———————
 const renderer = new Renderer(canvasContainer);
@@ -265,17 +307,18 @@ function setGraphType(type) {
   paramSurfaceInput.classList.toggle('hidden', type !== 'parametric-surface');
   paramCurveInput.classList.toggle('hidden', type !== 'parametric-curve');
   ndInput.classList.toggle('hidden', type !== 'nd');
+  encryptInput.classList.toggle('hidden', type !== 'encrypt');
 
   // Show/hide standard range rows
-  const showStdRanges = type !== 'nd';
+  const showStdRanges = type !== 'nd' && type !== 'encrypt';
   rangeXRow.classList.toggle('hidden', type !== 'explicit' || !showStdRanges);
   rangeYRow.classList.toggle('hidden', type !== 'explicit' || !showStdRanges);
   rangeURow.classList.toggle('hidden', type === 'explicit' || type === 'parametric-curve' || !showStdRanges);
   rangeVRow.classList.toggle('hidden', type === 'explicit' || type === 'parametric-curve' || !showStdRanges);
   rangeTRow.classList.toggle('hidden', type !== 'parametric-curve' || !showStdRanges);
 
-  // Hide all standard range controls when ND
-  if (type === 'nd') {
+  // Hide all standard range controls when ND or Encrypt
+  if (type === 'nd' || type === 'encrypt') {
     rangeXRow.classList.add('hidden');
     rangeYRow.classList.add('hidden');
     rangeURow.classList.add('hidden');
@@ -821,3 +864,198 @@ canvasContainer.addEventListener('mousemove', (e) => {
 populateAxisDropdowns(4);
 buildExtraSliders(4);
 plot();
+
+// ═══════════════════════════════════════════════════════════
+//  ENCRYPTION MODE
+// ═══════════════════════════════════════════════════════════
+
+function setEncryptMode(mode) {
+  currentEncMode = mode;
+  encryptModeControl.querySelectorAll('.seg-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.encmode === mode);
+  });
+  encEncryptPanel.classList.toggle('hidden', mode !== 'encrypt');
+  encDecryptPanel.classList.toggle('hidden', mode !== 'decrypt');
+}
+
+// Encrypt mode toggle
+encryptModeControl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg-btn');
+  if (!btn) return;
+  setEncryptMode(btn.dataset.encmode);
+});
+
+// Encrypt button
+btnEncrypt.addEventListener('click', () => {
+  clearError();
+  const text = encDataInput.value;
+  if (!text.trim()) { showError('Please enter text to encrypt.'); return; }
+
+  const dims = parseInt(encDimensions.value, 10);
+  const chunkSize = parseInt(encChunkSize.value, 10);
+
+  try {
+    // Generate key and encrypt
+    currentKeySet = generateKeySet({ dimensions: dims, chunkSize });
+    currentEncryptedData = encrypt(text, currentKeySet);
+
+    // Update status display
+    encStatus.classList.remove('hidden');
+    encFingerprint.textContent = currentKeySet.fingerprint;
+    encDimsDisplay.textContent = dims.toLocaleString();
+    encPointsDisplay.textContent = currentEncryptedData.metadata.numChunks.toLocaleString();
+    encSizeDisplay.textContent = `${currentEncryptedData.metadata.originalLength} bytes`;
+
+    // Enable export buttons
+    btnExportKey.disabled = false;
+    btnExportData.disabled = false;
+
+    // Visualize: project the N-D points to 3D
+    const proj = projectTo3D(
+      currentEncryptedData.points,
+      dims,
+      currentKeySet.seed
+    );
+
+    // Build colors and sizes for point cloud
+    const numPts = currentEncryptedData.points.length;
+    const colors = new Float32Array(numPts * 3);
+    const sizes = new Float32Array(numPts);
+
+    for (let i = 0; i < numPts; i++) {
+      const t = proj.pointIndices[i];
+      const [r, g, b] = samplePalette(renderer.palette, t);
+      colors[i * 3] = r;
+      colors[i * 3 + 1] = g;
+      colors[i * 3 + 2] = b;
+      sizes[i] = 3.0 + Math.sin(i * 0.5) * 2.0;
+    }
+
+    renderer.renderPointCloud({ positions: proj.positions, colors, sizes });
+
+  } catch (e) {
+    showError(e.message || 'Encryption failed');
+  }
+});
+
+// Export key
+btnExportKey.addEventListener('click', () => {
+  if (!currentKeySet) return;
+  const json = exportKeySet(currentKeySet);
+  downloadJSON(json, `ndkey_${currentKeySet.fingerprint}.json`);
+});
+
+// Export encrypted data
+btnExportData.addEventListener('click', () => {
+  if (!currentEncryptedData) return;
+  const json = exportEncrypted(currentEncryptedData);
+  downloadJSON(json, `nddata_${currentEncryptedData.metadata.fingerprint}_${Date.now()}.json`);
+});
+
+function downloadJSON(jsonStr, filename) {
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// File import: Key
+keyFileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      decKeySet = importKeySet(ev.target.result);
+      keyStatus.classList.remove('hidden');
+      decKeyFp.textContent = decKeySet.fingerprint;
+      checkDecryptReady();
+    } catch (err) {
+      showError('Invalid key file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+// File import: Encrypted data
+dataFileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      decEncryptedData = importEncrypted(ev.target.result);
+      dataStatus.classList.remove('hidden');
+      decDataPoints.textContent = decEncryptedData.points.length;
+      checkDecryptReady();
+
+      // Visualize the imported encrypted points
+      if (decKeySet) {
+        const proj = projectTo3D(
+          decEncryptedData.points,
+          decEncryptedData.metadata.dimensions,
+          decKeySet.seed
+        );
+        const numPts = decEncryptedData.points.length;
+        const colors = new Float32Array(numPts * 3);
+        const sizes = new Float32Array(numPts);
+        for (let i = 0; i < numPts; i++) {
+          const t = i / (numPts - 1 || 1);
+          const [r, g, b] = samplePalette(renderer.palette, t);
+          colors[i * 3] = r;
+          colors[i * 3 + 1] = g;
+          colors[i * 3 + 2] = b;
+          sizes[i] = 3.0;
+        }
+        renderer.renderPointCloud({ positions: proj.positions, colors, sizes });
+      }
+    } catch (err) {
+      showError('Invalid data file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+function checkDecryptReady() {
+  btnDecrypt.disabled = !(decKeySet && decEncryptedData);
+}
+
+// Decrypt button
+btnDecrypt.addEventListener('click', () => {
+  clearError();
+  if (!decKeySet || !decEncryptedData) {
+    showError('Please import both key and data files.');
+    return;
+  }
+
+  try {
+    const result = decrypt(decEncryptedData, decKeySet);
+    encDataOutput.value = result;
+  } catch (e) {
+    showError('Decryption failed: ' + e.message);
+  }
+});
+
+// Drag-over styling for file drop zones
+['key-drop-zone', 'data-drop-zone'].forEach((id) => {
+  const zone = $(id);
+  zone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    zone.classList.add('drag-over');
+  });
+  zone.addEventListener('dragleave', () => {
+    zone.classList.remove('drag-over');
+  });
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const fileInput = zone.querySelector('input[type="file"]');
+    if (e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      fileInput.dispatchEvent(new Event('change'));
+    }
+  });
+});
