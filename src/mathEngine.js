@@ -1,0 +1,583 @@
+/**
+ * mathEngine.js — Expression compilation and mesh data generation using mathjs
+ * Supports 3D surfaces, parametric curves/surfaces, and N-dimensional visualization
+ */
+import { compile, evaluate } from 'mathjs';
+
+/**
+ * Compile a mathematical expression string.
+ * Returns a compiled mathjs expression or null on error.
+ */
+export function compileExpression(expr) {
+  try {
+    return compile(expr);
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Safely evaluate a compiled expression with a given scope.
+ */
+export function safeEval(compiled, scope) {
+  try {
+    const result = compiled.evaluate(scope);
+    return typeof result === 'number' && isFinite(result) ? result : NaN;
+  } catch {
+    return NaN;
+  }
+}
+
+/**
+ * Generate surface mesh data for z = f(x, y).
+ * Returns { positions: Float32Array, indices: Uint32Array, zMin, zMax, cols, rows }
+ */
+export function generateExplicitSurface(exprStr, xMin, xMax, yMin, yMax, resolution, tValue = 0) {
+  const compiled = compileExpression(exprStr);
+  if (!compiled) throw new Error(`Cannot parse: ${exprStr}`);
+
+  const cols = resolution;
+  const rows = resolution;
+  const dx = (xMax - xMin) / (cols - 1);
+  const dy = (yMax - yMin) / (rows - 1);
+  const positions = new Float32Array(cols * rows * 3);
+  let zMin = Infinity, zMax = -Infinity;
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const x = xMin + i * dx;
+      const y = yMin + j * dy;
+      const z = safeEval(compiled, { x, y, t: tValue });
+      const idx = (j * cols + i) * 3;
+      positions[idx] = x;
+      positions[idx + 1] = y;
+      positions[idx + 2] = isNaN(z) ? 0 : z;
+      if (!isNaN(z)) {
+        if (z < zMin) zMin = z;
+        if (z > zMax) zMax = z;
+      }
+    }
+  }
+
+  // Build triangle indices
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  let ptr = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices[ptr++] = a; indices[ptr++] = c; indices[ptr++] = b;
+      indices[ptr++] = b; indices[ptr++] = c; indices[ptr++] = d;
+    }
+  }
+
+  return { positions, indices, zMin, zMax, cols, rows };
+}
+
+/**
+ * Generate parametric surface r(u, v) = (fx(u,v), fy(u,v), fz(u,v)).
+ */
+export function generateParametricSurface(exprX, exprY, exprZ, uMin, uMax, vMin, vMax, resolution, tValue = 0) {
+  const cx = compileExpression(exprX);
+  const cy = compileExpression(exprY);
+  const cz = compileExpression(exprZ);
+  if (!cx || !cy || !cz) throw new Error('Cannot parse parametric expressions');
+
+  const cols = resolution;
+  const rows = resolution;
+  const du = (uMax - uMin) / (cols - 1);
+  const dv = (vMax - vMin) / (rows - 1);
+  const positions = new Float32Array(cols * rows * 3);
+  let zMin = Infinity, zMax = -Infinity;
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const u = uMin + i * du;
+      const v = vMin + j * dv;
+      const scope = { u, v, t: tValue };
+      const x = safeEval(cx, scope);
+      const y = safeEval(cy, scope);
+      const z = safeEval(cz, scope);
+      const idx = (j * cols + i) * 3;
+      positions[idx] = isNaN(x) ? 0 : x;
+      positions[idx + 1] = isNaN(y) ? 0 : y;
+      positions[idx + 2] = isNaN(z) ? 0 : z;
+      if (!isNaN(z)) {
+        if (z < zMin) zMin = z;
+        if (z > zMax) zMax = z;
+      }
+    }
+  }
+
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  let ptr = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices[ptr++] = a; indices[ptr++] = c; indices[ptr++] = b;
+      indices[ptr++] = b; indices[ptr++] = c; indices[ptr++] = d;
+    }
+  }
+
+  return { positions, indices, zMin, zMax, cols, rows };
+}
+
+/**
+ * Generate parametric curve r(t) = (fx(t), fy(t), fz(t)).
+ * Returns { positions: Float32Array }
+ */
+export function generateParametricCurve(exprX, exprY, exprZ, tMin, tMax, numPoints = 1000) {
+  const cx = compileExpression(exprX);
+  const cy = compileExpression(exprY);
+  const cz = compileExpression(exprZ);
+  if (!cx || !cy || !cz) throw new Error('Cannot parse parametric curve expressions');
+
+  const dt = (tMax - tMin) / (numPoints - 1);
+  const positions = new Float32Array(numPoints * 3);
+
+  for (let i = 0; i < numPoints; i++) {
+    const t = tMin + i * dt;
+    const scope = { t };
+    const x = safeEval(cx, scope);
+    const y = safeEval(cy, scope);
+    const z = safeEval(cz, scope);
+    const idx = i * 3;
+    positions[idx] = isNaN(x) ? 0 : x;
+    positions[idx + 1] = isNaN(y) ? 0 : y;
+    positions[idx + 2] = isNaN(z) ? 0 : z;
+  }
+
+  return { positions };
+}
+
+
+// ═══════════════════════════════════════════════════════════
+//  N-DIMENSIONAL VISUALIZATION
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Generate an N-dimensional surface using the SLICING technique.
+ *
+ * Two chosen variables sweep over a 2D grid (→ X,Y axes),
+ * the expression computes the Z value,
+ * and all other variables are fixed at slider values.
+ *
+ * @param {string} exprStr - The expression, e.g. "sin(sqrt(x1^2 + x2^2 + x3^2))"
+ * @param {{ name: string, min: number, max: number }} axis1 - Variable for X axis
+ * @param {{ name: string, min: number, max: number }} axis2 - Variable for Y axis
+ * @param {{ name: string, value: number }[]} extraDims - Fixed slider values for all other dims
+ * @param {number} resolution - Grid resolution
+ * @returns {{ positions, indices, zMin, zMax, cols, rows, extraValues }}
+ */
+export function generateNDSliceSurface(exprStr, axis1, axis2, extraDims, resolution) {
+  const compiled = compileExpression(exprStr);
+  if (!compiled) throw new Error(`Cannot parse: ${exprStr}`);
+
+  const cols = resolution;
+  const rows = resolution;
+  const dx = (axis1.max - axis1.min) / (cols - 1);
+  const dy = (axis2.max - axis2.min) / (rows - 1);
+  const positions = new Float32Array(cols * rows * 3);
+  let zMin = Infinity, zMax = -Infinity;
+
+  // Build fixed scope from extra dims
+  const fixedScope = {};
+  for (const dim of extraDims) {
+    fixedScope[dim.name] = dim.value;
+  }
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const v1 = axis1.min + i * dx;
+      const v2 = axis2.min + j * dy;
+      const scope = { ...fixedScope, [axis1.name]: v1, [axis2.name]: v2 };
+      const z = safeEval(compiled, scope);
+      const idx = (j * cols + i) * 3;
+      positions[idx] = v1;
+      positions[idx + 1] = v2;
+      positions[idx + 2] = isNaN(z) ? 0 : z;
+      if (!isNaN(z)) {
+        if (z < zMin) zMin = z;
+        if (z > zMax) zMax = z;
+      }
+    }
+  }
+
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  let ptr = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices[ptr++] = a; indices[ptr++] = c; indices[ptr++] = b;
+      indices[ptr++] = b; indices[ptr++] = c; indices[ptr++] = d;
+    }
+  }
+
+  return { positions, indices, zMin, zMax, cols, rows };
+}
+
+/**
+ * Generate an N-dimensional point cloud with visual encoding channels.
+ *
+ * For each point on a 2D grid of (axis1, axis2):
+ *   - Position: (axis1, axis2, exprZ evaluated)
+ *   - Extra channels: additional expressions evaluated → color, size, opacity
+ *
+ * @param {string} exprZ - Expression for Z position
+ * @param {string[]} encodingExprs - Expressions for extra visual channels (color, size, opacity, ...)
+ * @param {{ name: string, min: number, max: number }} axis1
+ * @param {{ name: string, min: number, max: number }} axis2
+ * @param {{ name: string, value: number }[]} extraDims
+ * @param {number} resolution
+ * @returns {{ positions, zMin, zMax, channels: Float32Array[], channelRanges: {min,max}[] }}
+ */
+export function generateNDPointCloud(exprZ, encodingExprs, axis1, axis2, extraDims, resolution) {
+  const compiledZ = compileExpression(exprZ);
+  if (!compiledZ) throw new Error(`Cannot parse Z expression: ${exprZ}`);
+
+  const compiledChannels = encodingExprs.map((e, i) => {
+    const c = compileExpression(e);
+    if (!c) throw new Error(`Cannot parse encoding expression ${i}: ${e}`);
+    return c;
+  });
+
+  const cols = resolution;
+  const rows = resolution;
+  const total = cols * rows;
+  const dx = (axis1.max - axis1.min) / (cols - 1);
+  const dy = (axis2.max - axis2.min) / (rows - 1);
+  const positions = new Float32Array(total * 3);
+  const channels = compiledChannels.map(() => new Float32Array(total));
+  const channelRanges = compiledChannels.map(() => ({ min: Infinity, max: -Infinity }));
+  let zMin = Infinity, zMax = -Infinity;
+
+  const fixedScope = {};
+  for (const dim of extraDims) {
+    fixedScope[dim.name] = dim.value;
+  }
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const v1 = axis1.min + i * dx;
+      const v2 = axis2.min + j * dy;
+      const scope = { ...fixedScope, [axis1.name]: v1, [axis2.name]: v2 };
+      const z = safeEval(compiledZ, scope);
+      const flat = j * cols + i;
+      positions[flat * 3] = v1;
+      positions[flat * 3 + 1] = v2;
+      positions[flat * 3 + 2] = isNaN(z) ? 0 : z;
+      if (!isNaN(z)) {
+        if (z < zMin) zMin = z;
+        if (z > zMax) zMax = z;
+      }
+
+      // Evaluate extra channels
+      for (let ch = 0; ch < compiledChannels.length; ch++) {
+        const val = safeEval(compiledChannels[ch], scope);
+        channels[ch][flat] = isNaN(val) ? 0 : val;
+        if (!isNaN(val)) {
+          if (val < channelRanges[ch].min) channelRanges[ch].min = val;
+          if (val > channelRanges[ch].max) channelRanges[ch].max = val;
+        }
+      }
+    }
+  }
+
+  return { positions, zMin, zMax, channels, channelRanges, cols, rows };
+}
+
+
+// ═══════════════════════════════════════════════════════════
+//  4D ROTATION AND PROJECTION
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * 4D rotation matrix construction.
+ * There are 6 independent rotation planes in 4D: XY, XZ, XW, YZ, YW, ZW.
+ * Each rotation angle generates a 4×4 rotation matrix; we multiply them together.
+ *
+ * @param {{ xy: number, xz: number, xw: number, yz: number, yw: number, zw: number }} angles
+ *   Rotation angles in radians for each plane.
+ * @returns {number[]} A flat 4×4 matrix (row-major, 16 elements)
+ */
+export function build4DRotationMatrix(angles) {
+  const { xy = 0, xz = 0, xw = 0, yz = 0, yw = 0, zw = 0 } = angles;
+
+  // Start with identity
+  let mat = mat4Identity();
+
+  // Apply each rotation plane
+  if (xy !== 0) mat = mat4Mul(mat, rotXY(xy));
+  if (xz !== 0) mat = mat4Mul(mat, rotXZ(xz));
+  if (xw !== 0) mat = mat4Mul(mat, rotXW(xw));
+  if (yz !== 0) mat = mat4Mul(mat, rotYZ(yz));
+  if (yw !== 0) mat = mat4Mul(mat, rotYW(yw));
+  if (zw !== 0) mat = mat4Mul(mat, rotZW(zw));
+
+  return mat;
+}
+
+function mat4Identity() {
+  return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+}
+
+function mat4Mul(a, b) {
+  const r = new Array(16).fill(0);
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      for (let k = 0; k < 4; k++) {
+        r[i * 4 + j] += a[i * 4 + k] * b[k * 4 + j];
+      }
+    }
+  }
+  return r;
+}
+
+// Rotation in the XY plane (affects x and y)
+function rotXY(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1];
+}
+function rotXZ(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];
+}
+function rotXW(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [c,0,0,-s, 0,1,0,0, 0,0,1,0, s,0,0,c];
+}
+function rotYZ(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1];
+}
+function rotYW(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [1,0,0,0, 0,c,0,-s, 0,0,1,0, 0,s,0,c];
+}
+function rotZW(a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  return [1,0,0,0, 0,1,0,0, 0,0,c,-s, 0,0,s,c];
+}
+
+/**
+ * Apply a 4D rotation matrix to a 4D point.
+ */
+function transform4D(mat, p) {
+  return [
+    mat[0]*p[0] + mat[1]*p[1] + mat[2]*p[2] + mat[3]*p[3],
+    mat[4]*p[0] + mat[5]*p[1] + mat[6]*p[2] + mat[7]*p[3],
+    mat[8]*p[0] + mat[9]*p[1] + mat[10]*p[2] + mat[11]*p[3],
+    mat[12]*p[0] + mat[13]*p[1] + mat[14]*p[2] + mat[15]*p[3],
+  ];
+}
+
+/**
+ * Perspective project a 4D point to 3D.
+ * Uses a viewpoint distance along the W axis.
+ *
+ * @param {number[]} p4 - [x, y, z, w]
+ * @param {number} viewDist - Distance of the "eye" along W (default 3)
+ * @returns {number[]} [x3, y3, z3]
+ */
+function perspectiveProject4Dto3D(p4, viewDist = 3) {
+  const w = p4[3];
+  const scale = viewDist / (viewDist - w);
+  return [p4[0] * scale, p4[1] * scale, p4[2] * scale];
+}
+
+/**
+ * Generate a 4D hypersphere and project to 3D.
+ * Parametric: (cos a cos b cos c, cos a cos b sin c, cos a sin b, sin a)
+ *
+ * @param {number} radius
+ * @param {{ xy, xz, xw, yz, yw, zw }} rotationAngles - 4D rotation angles
+ * @param {number} resolution
+ * @returns {{ positions: Float32Array, indices: Uint32Array, zMin, zMax, cols, rows, wValues: Float32Array }}
+ */
+export function generateHypersphere(radius, rotationAngles, resolution) {
+  const rotMat = build4DRotationMatrix(rotationAngles);
+  const cols = resolution;
+  const rows = resolution;
+  const positions = new Float32Array(cols * rows * 3);
+  const wValues = new Float32Array(cols * rows);
+  let zMin = Infinity, zMax = -Infinity;
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const a = (i / (cols - 1)) * Math.PI * 2 - Math.PI;   // -π to π
+      const b = (j / (rows - 1)) * Math.PI - Math.PI / 2;   // -π/2 to π/2
+
+      // 3-sphere parametrization (using 2 of 3 angles, fixing 3rd at varying values)
+      const c = a; // reuse a different mapping for visual interest
+      const p4 = [
+        radius * Math.cos(a) * Math.cos(b),
+        radius * Math.cos(a) * Math.sin(b),
+        radius * Math.sin(a) * Math.cos(c * 0.5),
+        radius * Math.sin(a) * Math.sin(c * 0.5),
+      ];
+
+      const rotated = transform4D(rotMat, p4);
+      const p3 = perspectiveProject4Dto3D(rotated);
+
+      const idx = (j * cols + i) * 3;
+      positions[idx] = p3[0];
+      positions[idx + 1] = p3[1];
+      positions[idx + 2] = p3[2];
+      wValues[j * cols + i] = rotated[3]; // store w for color encoding
+
+      if (p3[2] < zMin) zMin = p3[2];
+      if (p3[2] > zMax) zMax = p3[2];
+    }
+  }
+
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  let ptr = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const aa = j * cols + i;
+      const bb = aa + 1;
+      const cc = aa + cols;
+      const dd = cc + 1;
+      indices[ptr++] = aa; indices[ptr++] = cc; indices[ptr++] = bb;
+      indices[ptr++] = bb; indices[ptr++] = cc; indices[ptr++] = dd;
+    }
+  }
+
+  return { positions, indices, zMin, zMax, cols, rows, wValues };
+}
+
+/**
+ * Generate a tesseract (4D hypercube) wireframe and project to 3D.
+ *
+ * @param {number} size - Half-edge length
+ * @param {{ xy, xz, xw, yz, yw, zw }} rotationAngles
+ * @returns {{ vertices3D: number[][], edges: [number, number][], wValues: number[] }}
+ */
+export function generateTesseract(size, rotationAngles) {
+  const rotMat = build4DRotationMatrix(rotationAngles);
+
+  // 16 vertices of a tesseract: all combinations of ±size in 4D
+  const vertices4D = [];
+  for (let i = 0; i < 16; i++) {
+    vertices4D.push([
+      (i & 1 ? size : -size),
+      (i & 2 ? size : -size),
+      (i & 4 ? size : -size),
+      (i & 8 ? size : -size),
+    ]);
+  }
+
+  // 32 edges: connect vertices that differ in exactly one coordinate
+  const edges = [];
+  for (let i = 0; i < 16; i++) {
+    for (let j = i + 1; j < 16; j++) {
+      let diffCount = 0;
+      for (let d = 0; d < 4; d++) {
+        if (vertices4D[i][d] !== vertices4D[j][d]) diffCount++;
+      }
+      if (diffCount === 1) edges.push([i, j]);
+    }
+  }
+
+  // Rotate and project
+  const vertices3D = [];
+  const wValues = [];
+  for (const v of vertices4D) {
+    const rotated = transform4D(rotMat, v);
+    const p3 = perspectiveProject4Dto3D(rotated, 4);
+    vertices3D.push(p3);
+    wValues.push(rotated[3]);
+  }
+
+  return { vertices3D, edges, wValues };
+}
+
+/**
+ * Generate a 4D parametric surface from user expressions.
+ * The user provides 4 expressions for (x, y, z, w) in terms of (u, v).
+ * We rotate in 4D and project the result to 3D.
+ *
+ * @param {string} exprX
+ * @param {string} exprY
+ * @param {string} exprZ
+ * @param {string} exprW
+ * @param {number} uMin
+ * @param {number} uMax
+ * @param {number} vMin
+ * @param {number} vMax
+ * @param {{ xy, xz, xw, yz, yw, zw }} rotationAngles
+ * @param {number} resolution
+ * @returns {{ positions, indices, zMin, zMax, wValues, cols, rows }}
+ */
+export function generate4DParametricSurface(exprX, exprY, exprZ, exprW, uMin, uMax, vMin, vMax, rotationAngles, resolution) {
+  const cx = compileExpression(exprX);
+  const cy = compileExpression(exprY);
+  const cz = compileExpression(exprZ);
+  const cw = compileExpression(exprW);
+  if (!cx || !cy || !cz || !cw) throw new Error('Cannot parse 4D parametric expressions');
+
+  const rotMat = build4DRotationMatrix(rotationAngles);
+  const cols = resolution;
+  const rows = resolution;
+  const positions = new Float32Array(cols * rows * 3);
+  const wValues = new Float32Array(cols * rows);
+  let zMin = Infinity, zMax = -Infinity;
+
+  const du = (uMax - uMin) / (cols - 1);
+  const dv = (vMax - vMin) / (rows - 1);
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const u = uMin + i * du;
+      const v = vMin + j * dv;
+      const scope = { u, v };
+
+      const px = safeEval(cx, scope);
+      const py = safeEval(cy, scope);
+      const pz = safeEval(cz, scope);
+      const pw = safeEval(cw, scope);
+
+      const p4 = [
+        isNaN(px) ? 0 : px,
+        isNaN(py) ? 0 : py,
+        isNaN(pz) ? 0 : pz,
+        isNaN(pw) ? 0 : pw,
+      ];
+
+      const rotated = transform4D(rotMat, p4);
+      const p3 = perspectiveProject4Dto3D(rotated);
+
+      const idx = (j * cols + i) * 3;
+      positions[idx] = p3[0];
+      positions[idx + 1] = p3[1];
+      positions[idx + 2] = p3[2];
+      wValues[j * cols + i] = rotated[3];
+
+      if (p3[2] < zMin) zMin = p3[2];
+      if (p3[2] > zMax) zMax = p3[2];
+    }
+  }
+
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6);
+  let ptr = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < cols - 1; i++) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices[ptr++] = a; indices[ptr++] = c; indices[ptr++] = b;
+      indices[ptr++] = b; indices[ptr++] = c; indices[ptr++] = d;
+    }
+  }
+
+  return { positions, indices, zMin, zMax, wValues, cols, rows };
+}

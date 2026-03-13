@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>N-Dimensional Graphing Calculator — Visualize Mathematics</title>
+  <meta name="description" content="An advanced N-dimensional graphing calculator. Plot 3D surfaces, parametric curves, 4D projections, hyperspheres, tesseracts, and N-dimensional slices." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="/assets/index-B-vUYOQf.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-B4HlXMsJ.css">
+</head>
+<body>
+  <div id="app">
+    <!-- THREE.JS CANVAS -->
+    <div id="canvas-container"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar">
+      <header class="sidebar-header">
+        <h1>
+          <span class="logo-icon">∫</span>
+          <span>Graph<span class="accent">ND</span></span>
+        </h1>
+        <button id="sidebar-toggle" aria-label="Toggle sidebar">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M13 4L7 10L13 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+
+      <div class="sidebar-scroll">
+        <!-- GRAPH TYPE -->
+        <section class="panel-section">
+          <label class="section-label">Graph Type</label>
+          <div class="segmented-control segmented-control-wrap" id="graph-type-control">
+            <button class="seg-btn active" data-type="explicit">z = f(x,y)</button>
+            <button class="seg-btn" data-type="parametric-surface">Param Surface</button>
+            <button class="seg-btn" data-type="parametric-curve">Param Curve</button>
+            <button class="seg-btn" data-type="nd">N-Dimensional</button>
+          </div>
+        </section>
+
+        <!-- EQUATION INPUT -->
+        <section class="panel-section" id="explicit-input">
+          <label class="section-label">Equation</label>
+          <div class="input-group">
+            <span class="input-prefix">z =</span>
+            <input type="text" id="eq-explicit" class="eq-input" value="sin(sqrt(x^2 + y^2))" spellcheck="false" autocomplete="off" />
+          </div>
+        </section>
+
+        <section class="panel-section hidden" id="param-surface-input">
+          <label class="section-label">Parametric Surface r(u, v)</label>
+          <div class="input-group">
+            <span class="input-prefix">x =</span>
+            <input type="text" id="eq-ps-x" class="eq-input" value="(2 + 0.5*cos(v))*cos(u)" spellcheck="false" />
+          </div>
+          <div class="input-group">
+            <span class="input-prefix">y =</span>
+            <input type="text" id="eq-ps-y" class="eq-input" value="(2 + 0.5*cos(v))*sin(u)" spellcheck="false" />
+          </div>
+          <div class="input-group">
+            <span class="input-prefix">z =</span>
+            <input type="text" id="eq-ps-z" class="eq-input" value="0.5*sin(v)" spellcheck="false" />
+          </div>
+        </section>
+
+        <section class="panel-section hidden" id="param-curve-input">
+          <label class="section-label">Parametric Curve r(t)</label>
+          <div class="input-group">
+            <span class="input-prefix">x =</span>
+            <input type="text" id="eq-pc-x" class="eq-input" value="cos(t)" spellcheck="false" />
+          </div>
+          <div class="input-group">
+            <span class="input-prefix">y =</span>
+            <input type="text" id="eq-pc-y" class="eq-input" value="sin(t)" spellcheck="false" />
+          </div>
+          <div class="input-group">
+            <span class="input-prefix">z =</span>
+            <input type="text" id="eq-pc-z" class="eq-input" value="t / (2*pi)" spellcheck="false" />
+          </div>
+        </section>
+
+        <!-- N-DIMENSIONAL INPUT -->
+        <section class="panel-section hidden" id="nd-input">
+          <label class="section-label">Visualization Mode</label>
+          <div class="segmented-control" id="nd-mode-control">
+            <button class="seg-btn active" data-ndmode="slice">Slice</button>
+            <button class="seg-btn" data-ndmode="pointcloud">Point Cloud</button>
+            <button class="seg-btn" data-ndmode="projection4d">4D Projection</button>
+          </div>
+
+          <!-- Slice / Point Cloud mode -->
+          <div id="nd-func-input">
+            <label class="section-label" style="margin-top:12px">Dimensions</label>
+            <div class="input-group">
+              <span class="input-prefix">n =</span>
+              <input type="number" id="nd-dim-count" class="range-input" value="4" min="4" max="20" step="1" style="width:60px" />
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Expression  f(x1, x2, …, xn)</label>
+            <div class="input-group">
+              <span class="input-prefix">f =</span>
+              <input type="text" id="nd-expression" class="eq-input" value="sin(sqrt(x1^2 + x2^2 + x3^2)) * x4" spellcheck="false" />
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Spatial Axes</label>
+            <div class="range-row">
+              <span class="range-label">X</span>
+              <select id="nd-axis-x" class="styled-select nd-axis-select"><option value="x1">x1</option></select>
+              <span class="range-to">min</span>
+              <input type="number" id="nd-ax-x-min" class="range-input" value="-5" step="0.5" />
+              <span class="range-to">max</span>
+              <input type="number" id="nd-ax-x-max" class="range-input" value="5" step="0.5" />
+            </div>
+            <div class="range-row">
+              <span class="range-label">Y</span>
+              <select id="nd-axis-y" class="styled-select nd-axis-select"><option value="x2">x2</option></select>
+              <span class="range-to">min</span>
+              <input type="number" id="nd-ax-y-min" class="range-input" value="-5" step="0.5" />
+              <span class="range-to">max</span>
+              <input type="number" id="nd-ax-y-max" class="range-input" value="5" step="0.5" />
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Extra Dimensions <span class="dim-hint">(drag sliders to slice)</span></label>
+            <div id="nd-extra-sliders"></div>
+          </div>
+
+          <!-- 4D Projection mode -->
+          <div id="nd-proj-input" class="hidden">
+            <label class="section-label" style="margin-top:12px">4D Object</label>
+            <select id="nd-proj-type" class="styled-select">
+              <option value="hypersphere">Hypersphere</option>
+              <option value="tesseract">Tesseract</option>
+              <option value="custom4d">Custom 4D Surface</option>
+            </select>
+
+            <div id="nd-custom4d-inputs" class="hidden">
+              <label class="section-label" style="margin-top:12px">Parametric 4D Surface (u, v)</label>
+              <div class="input-group"><span class="input-prefix">x =</span><input type="text" id="nd-4d-x" class="eq-input" value="cos(u)*cos(v)" spellcheck="false" /></div>
+              <div class="input-group"><span class="input-prefix">y =</span><input type="text" id="nd-4d-y" class="eq-input" value="cos(u)*sin(v)" spellcheck="false" /></div>
+              <div class="input-group"><span class="input-prefix">z =</span><input type="text" id="nd-4d-z" class="eq-input" value="sin(u)*cos(v)" spellcheck="false" /></div>
+              <div class="input-group"><span class="input-prefix">w =</span><input type="text" id="nd-4d-w" class="eq-input" value="sin(u)*sin(v)" spellcheck="false" /></div>
+              <div class="range-row">
+                <span class="range-label">u</span>
+                <input type="number" id="nd-4d-umin" class="range-input" value="0" step="0.1" />
+                <span class="range-to">to</span>
+                <input type="number" id="nd-4d-umax" class="range-input" value="6.283" step="0.1" />
+              </div>
+              <div class="range-row">
+                <span class="range-label">v</span>
+                <input type="number" id="nd-4d-vmin" class="range-input" value="0" step="0.1" />
+                <span class="range-to">to</span>
+                <input type="number" id="nd-4d-vmax" class="range-input" value="6.283" step="0.1" />
+              </div>
+            </div>
+
+            <label class="section-label" style="margin-top:12px">4D Rotation Angles</label>
+            <div class="slider-row rot-slider"><span class="rot-label">XW</span><input type="range" id="rot-xw" min="0" max="6.283" step="0.01" value="0" class="styled-range" /><span class="slider-val rot-val" id="rot-xw-val">0.00</span></div>
+            <div class="slider-row rot-slider"><span class="rot-label">YW</span><input type="range" id="rot-yw" min="0" max="6.283" step="0.01" value="0" class="styled-range" /><span class="slider-val rot-val" id="rot-yw-val">0.00</span></div>
+            <div class="slider-row rot-slider"><span class="rot-label">ZW</span><input type="range" id="rot-zw" min="0" max="6.283" step="0.01" value="0" class="styled-range" /><span class="slider-val rot-val" id="rot-zw-val">0.00</span></div>
+            <div class="slider-row rot-slider"><span class="rot-label">XY</span><input type="range" id="rot-xy" min="0" max="6.283" step="0.01" value="0" class="styled-range" /><span class="slider-val rot-val" id="rot-xy-val">0.00</span></div>
+            <div class="slider-row rot-slider"><span class="rot-label">XZ</span><input type="range" id="rot-xz" min="0" max="6.283" step="0.01" value="0" class="styled-range" /><span class="slider-val rot-val" id="rot-xz-val">0.00</span></div>
+            <div class="slider-row rot-slider"><span class="rot-label">YZ</span><input type="range" id="rot-yz" min="0" max="6.283" step="0.01" value="0" class="styled-range" /><span class="slider-val rot-val" id="rot-yz-val">0.00</span></div>
+
+            <div class="option-row" style="margin-top: 8px;">
+              <label class="toggle-label" for="rot-animate-toggle">Auto-rotate 4D</label>
+              <label class="toggle-switch">
+                <input type="checkbox" id="rot-animate-toggle" />
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- PRESETS -->
+        <section class="panel-section">
+          <label class="section-label">Presets</label>
+          <select id="preset-select" class="styled-select">
+            <option value="">— Choose a preset —</option>
+            <optgroup label="Surfaces z = f(x,y)">
+              <option value="ripple">Ripple — sin(√(x²+y²))</option>
+              <option value="saddle">Saddle — x²−y²</option>
+              <option value="peaks">Peaks — 3(1−x)²e^(−x²−(y+1)²)…</option>
+              <option value="wave">Wave — sin(x)·cos(y)</option>
+              <option value="paraboloid">Paraboloid — x²+y²</option>
+              <option value="egg-carton">Egg Carton — sin(x)·sin(y)</option>
+              <option value="monkey-saddle">Monkey Saddle — x³−3xy²</option>
+            </optgroup>
+            <optgroup label="Parametric Surfaces">
+              <option value="torus">Torus</option>
+              <option value="sphere">Sphere</option>
+              <option value="mobius">Möbius Strip</option>
+              <option value="klein">Klein Bottle</option>
+              <option value="helicoidal">Helicoid</option>
+              <option value="catenoid">Catenoid</option>
+            </optgroup>
+            <optgroup label="Parametric Curves">
+              <option value="helix">Helix</option>
+              <option value="trefoil">Trefoil Knot</option>
+              <option value="viviani">Viviani's Curve</option>
+              <option value="lissajous3d">Lissajous 3D</option>
+            </optgroup>
+            <optgroup label="N-Dimensional (Slicing)">
+              <option value="nd-4d-ripple">4D Ripple — sin(√(x1²+x2²+x3²))·x4</option>
+              <option value="nd-rosenbrock">4D Rosenbrock Optimization</option>
+              <option value="nd-5d-wave">5D Wave — sin(x1+x2)·cos(x3+x4)</option>
+              <option value="nd-6d-gaussian">6D Gaussian</option>
+            </optgroup>
+            <optgroup label="4D Projection">
+              <option value="nd-hypersphere">Hypersphere (4D → 3D)</option>
+              <option value="nd-tesseract">Tesseract / Hypercube</option>
+              <option value="nd-clifford-torus">Clifford Torus (4D)</option>
+            </optgroup>
+          </select>
+        </section>
+
+        <!-- RANGE CONTROLS -->
+        <section class="panel-section" id="range-section">
+          <label class="section-label">Domain</label>
+          <div class="range-row" id="range-x-row">
+            <span class="range-label">x</span>
+            <input type="number" id="x-min" class="range-input" value="-5" step="0.5" />
+            <span class="range-to">to</span>
+            <input type="number" id="x-max" class="range-input" value="5" step="0.5" />
+          </div>
+          <div class="range-row" id="range-y-row">
+            <span class="range-label">y</span>
+            <input type="number" id="y-min" class="range-input" value="-5" step="0.5" />
+            <span class="range-to">to</span>
+            <input type="number" id="y-max" class="range-input" value="5" step="0.5" />
+          </div>
+          <div class="range-row hidden" id="range-u-row">
+            <span class="range-label">u</span>
+            <input type="number" id="u-min" class="range-input" value="0" step="0.1" />
+            <span class="range-to">to</span>
+            <input type="number" id="u-max" class="range-input" value="6.283" step="0.1" />
+          </div>
+          <div class="range-row hidden" id="range-v-row">
+            <span class="range-label">v</span>
+            <input type="number" id="v-min" class="range-input" value="0" step="0.1" />
+            <span class="range-to">to</span>
+            <input type="number" id="v-max" class="range-input" value="6.283" step="0.1" />
+          </div>
+          <div class="range-row hidden" id="range-t-row">
+            <span class="range-label">t</span>
+            <input type="number" id="t-min" class="range-input" value="0" step="0.1" />
+            <span class="range-to">to</span>
+            <input type="number" id="t-max" class="range-input" value="12.566" step="0.1" />
+          </div>
+        </section>
+
+        <!-- RESOLUTION -->
+        <section class="panel-section">
+          <label class="section-label">Resolution</label>
+          <div class="slider-row">
+            <input type="range" id="resolution" min="20" max="200" value="80" class="styled-range" />
+            <span id="resolution-value" class="slider-val">80</span>
+          </div>
+        </section>
+
+        <!-- VISUAL OPTIONS -->
+        <section class="panel-section">
+          <label class="section-label">Appearance</label>
+          <div class="option-row">
+            <label class="toggle-label" for="wireframe-toggle">Wireframe</label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="wireframe-toggle" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="option-row">
+            <label class="toggle-label" for="axes-toggle">Axes & Grid</label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="axes-toggle" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="option-row">
+            <label class="toggle-label" for="animate-toggle">Animate (t)</label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="animate-toggle" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="option-row">
+            <label class="toggle-label" for="auto-rotate-toggle">Auto-Rotate</label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="auto-rotate-toggle" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
+          <label class="section-label" style="margin-top: 12px;">Color Palette</label>
+          <div class="palette-grid" id="palette-grid">
+            <button class="palette-btn active" data-palette="viridis" title="Viridis"><span style="background:linear-gradient(135deg,#440154,#31688e,#35b779,#fde725)"></span></button>
+            <button class="palette-btn" data-palette="plasma" title="Plasma"><span style="background:linear-gradient(135deg,#0d0887,#7e03a8,#cc4778,#f0f921)"></span></button>
+            <button class="palette-btn" data-palette="inferno" title="Inferno"><span style="background:linear-gradient(135deg,#000004,#57106e,#bc3754,#fcffa4)"></span></button>
+            <button class="palette-btn" data-palette="cool" title="Cool"><span style="background:linear-gradient(135deg,#6e40aa,#4c6edb,#23aacc,#1ac7c2)"></span></button>
+            <button class="palette-btn" data-palette="rainbow" title="Rainbow"><span style="background:linear-gradient(135deg,#ff0000,#ff8800,#ffff00,#00ff00,#0088ff,#8800ff)"></span></button>
+            <button class="palette-btn" data-palette="ocean" title="Ocean"><span style="background:linear-gradient(135deg,#023e8a,#0077b6,#00b4d8,#90e0ef)"></span></button>
+          </div>
+        </section>
+
+        <!-- ACTIONS -->
+        <section class="panel-section">
+          <button id="btn-plot" class="action-btn primary-btn">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 12L8 4L12 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Plot Graph
+          </button>
+          <button id="btn-screenshot" class="action-btn secondary-btn">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="1" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/></svg>
+            Screenshot
+          </button>
+          <button id="btn-reset-view" class="action-btn secondary-btn">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8a6 6 0 1011.5-2.5M13 2v4h-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Reset View
+          </button>
+        </section>
+      </div>
+
+      <!-- ERROR TOAST -->
+      <div id="error-toast" class="error-toast hidden">
+        <span id="error-msg"></span>
+      </div>
+    </aside>
+
+    <!-- COORDINATE DISPLAY -->
+    <div id="coord-display" class="coord-display">
+      Hover over the surface to see coordinates
+    </div>
+  </div>
+
+</body>
+</html>
