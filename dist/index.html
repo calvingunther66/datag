@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="/assets/index-Dm-GW62_.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-6WGs74uP.css">
+  <script type="module" crossorigin src="/assets/index-CUWriE2C.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-CP4VWMKk.css">
 </head>
 <body>
   <div id="app">
@@ -85,10 +85,11 @@
         <!-- N-DIMENSIONAL INPUT -->
         <section class="panel-section hidden" id="nd-input">
           <label class="section-label">Visualization Mode</label>
-          <div class="segmented-control" id="nd-mode-control">
+          <div class="segmented-control segmented-control-wrap" id="nd-mode-control">
             <button class="seg-btn active" data-ndmode="slice">Slice</button>
-            <button class="seg-btn" data-ndmode="pointcloud">Point Cloud</button>
-            <button class="seg-btn" data-ndmode="projection4d">4D Projection</button>
+            <button class="seg-btn" data-ndmode="pointcloud">Points</button>
+            <button class="seg-btn" data-ndmode="projection4d">4D Proj</button>
+            <button class="seg-btn" data-ndmode="reduce">Reduce</button>
           </div>
 
           <!-- Slice / Point Cloud mode -->
@@ -170,6 +171,64 @@
                 <input type="checkbox" id="rot-animate-toggle" />
                 <span class="toggle-track"></span>
               </label>
+            </div>
+          </div>
+
+          <!-- Reduce mode -->
+          <div id="nd-reduce-input" class="hidden">
+            <label class="section-label" style="margin-top:12px">Shape</label>
+            <select id="reduce-shape" class="styled-select">
+              <option value="hypercube">Hypercube</option>
+              <option value="simplex">Simplex</option>
+              <option value="orthoplex">Orthoplex (Cross-polytope)</option>
+              <option value="hypersphere">Hypersphere</option>
+              <option value="hypertorus">Hypertorus</option>
+            </select>
+
+            <label class="section-label" style="margin-top:12px">Dimensions</label>
+            <div class="range-row">
+              <span class="range-label">From</span>
+              <input type="number" id="reduce-source-dim" class="range-input" value="6" min="4" max="12" step="1" style="width:56px" />
+              <span class="range-to">→</span>
+              <span class="range-label">To</span>
+              <input type="number" id="reduce-target-dim" class="range-input" value="3" min="2" max="3" step="1" style="width:56px" />
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Projection Method</label>
+            <select id="reduce-method" class="styled-select">
+              <option value="perspective">Perspective</option>
+              <option value="orthographic">Orthographic</option>
+              <option value="pca">PCA (Principal Components)</option>
+              <option value="random">Random Projection</option>
+            </select>
+
+            <label class="section-label" style="margin-top:12px">Dimension Step <span class="dim-hint">(drag to collapse)</span></label>
+            <div class="slider-row">
+              <input type="range" id="reduce-step-slider" min="3" max="6" step="0.02" value="6" class="styled-range step-slider" />
+              <span id="reduce-step-val" class="slider-val">6.00</span>
+            </div>
+            <div class="reduce-step-label">
+              <span id="reduce-step-desc">6D → 3D</span>
+            </div>
+
+            <div class="option-row" style="margin-top: 8px;">
+              <label class="toggle-label" for="reduce-animate-toggle">Auto-collapse</label>
+              <label class="toggle-switch">
+                <input type="checkbox" id="reduce-animate-toggle" />
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+
+            <button id="btn-reduce-plot" class="action-btn primary-btn" style="margin-top:10px">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12 4L8 12L4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Generate &amp; Reduce
+            </button>
+
+            <div id="reduce-info" class="enc-status hidden">
+              <div class="enc-stat-row"><span>Shape</span><span id="reduce-info-shape">—</span></div>
+              <div class="enc-stat-row"><span>Vertices</span><span id="reduce-info-verts">—</span></div>
+              <div class="enc-stat-row"><span>Edges</span><span id="reduce-info-edges">—</span></div>
+              <div class="enc-stat-row"><span>Current View</span><span id="reduce-info-view">—</span></div>
             </div>
           </div>
         </section>

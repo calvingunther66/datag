@@ -13,6 +13,12 @@ import {
   generateHypersphere,
   generateTesseract,
   generate4DParametricSurface,
+  generateNDHypercube,
+  generateNDSimplex,
+  generateNDOrthoplex,
+  generateNDSphere,
+  generateNDTorus,
+  projectStepwise,
 } from './mathEngine.js';
 import {
   generateKeySet,
@@ -332,8 +338,10 @@ function setNDMode(mode) {
   ndModeControl.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.ndmode === mode);
   });
-  ndFuncInput.classList.toggle('hidden', mode === 'projection4d');
+  ndFuncInput.classList.toggle('hidden', mode === 'projection4d' || mode === 'reduce');
   ndProjInput.classList.toggle('hidden', mode !== 'projection4d');
+  const reducePanel = document.getElementById('nd-reduce-input');
+  if (reducePanel) reducePanel.classList.toggle('hidden', mode !== 'reduce');
 }
 
 // ——————— N-D DYNAMIC CONTROLS ———————
@@ -1059,3 +1067,192 @@ btnDecrypt.addEventListener('click', () => {
     }
   });
 });
+
+
+// ═══════════════════════════════════════════════════════════
+//  DIMENSIONAL REDUCTION MODE
+// ═══════════════════════════════════════════════════════════
+
+const reduceShape = $('reduce-shape');
+const reduceSourceDim = $('reduce-source-dim');
+const reduceTargetDim = $('reduce-target-dim');
+const reduceMethod = $('reduce-method');
+const reduceStepSlider = $('reduce-step-slider');
+const reduceStepVal = $('reduce-step-val');
+const reduceStepDesc = $('reduce-step-desc');
+const reduceAnimateToggle = $('reduce-animate-toggle');
+const btnReducePlot = $('btn-reduce-plot');
+const reduceInfo = $('reduce-info');
+
+let reduceShapeData = null; // { vertices, edges }
+let reduceAnimId = null;
+let isReduceAnimating = false;
+
+function generateReduceShape() {
+  const shape = reduceShape.value;
+  const n = parseInt(reduceSourceDim.value, 10);
+  const targetDim = parseInt(reduceTargetDim.value, 10);
+
+  // Cap hypercube at 10D (2^10 = 1024 vertices)
+  const cappedN = shape === 'hypercube' ? Math.min(n, 10) : n;
+
+  switch (shape) {
+    case 'hypercube':
+      reduceShapeData = generateNDHypercube(cappedN, 1.5);
+      break;
+    case 'simplex':
+      reduceShapeData = generateNDSimplex(cappedN, 2);
+      break;
+    case 'orthoplex':
+      reduceShapeData = generateNDOrthoplex(cappedN, 2);
+      break;
+    case 'hypersphere':
+      reduceShapeData = generateNDSphere(cappedN, 2, Math.min(400, 50 * cappedN));
+      break;
+    case 'hypertorus':
+      reduceShapeData = generateNDTorus(cappedN, null, Math.min(500, 80 * cappedN));
+      break;
+    default:
+      reduceShapeData = generateNDHypercube(cappedN, 1.5);
+  }
+
+  // Update slider range
+  reduceStepSlider.min = targetDim;
+  reduceStepSlider.max = cappedN;
+  reduceStepSlider.value = cappedN;
+  reduceStepVal.textContent = cappedN.toFixed(2);
+  reduceStepDesc.textContent = `${cappedN}D → ${targetDim}D`;
+
+  // Update info
+  reduceInfo.classList.remove('hidden');
+  $('reduce-info-shape').textContent = reduceShape.options[reduceShape.selectedIndex].text;
+  $('reduce-info-verts').textContent = reduceShapeData.vertices.length.toLocaleString();
+  $('reduce-info-edges').textContent = reduceShapeData.edges.length.toLocaleString();
+  $('reduce-info-view').textContent = `${cappedN}D`;
+
+  renderReducedShape();
+}
+
+function renderReducedShape() {
+  if (!reduceShapeData) return;
+  clearError();
+
+  const sourceDim = reduceShapeData.vertices[0].length;
+  const targetDim = parseInt(reduceTargetDim.value, 10);
+  const method = reduceMethod.value;
+  const step = parseFloat(reduceStepSlider.value);
+
+  try {
+    const projected = projectStepwise(
+      reduceShapeData.vertices, sourceDim, targetDim, method, step
+    );
+
+    // Update info
+    $('reduce-info-view').textContent = `${step.toFixed(1)}D → ${targetDim}D`;
+    reduceStepDesc.textContent = `${step.toFixed(1)}D → ${targetDim}D`;
+
+    // Render as wireframe via the tesseract renderer (vertex spheres + edge lines)
+    // Convert projected to the format renderTesseract expects
+    const vertices3D = projected.map((p) => {
+      const r = [p[0] || 0, p[1] || 0, targetDim >= 3 ? (p[2] || 0) : 0];
+      return r;
+    });
+
+    // Compute a fake "w" value from original dimension for coloring
+    const wValues = reduceShapeData.vertices.map((v) => {
+      // Use sum of higher-dimension coordinates for color encoding
+      let extra = 0;
+      for (let d = targetDim; d < v.length; d++) extra += v[d];
+      return extra;
+    });
+
+    renderer.renderTesseract({
+      vertices3D,
+      edges: reduceShapeData.edges,
+      wValues,
+    });
+
+  } catch (e) {
+    showError(e.message || 'Reduction failed');
+  }
+}
+
+// Generate & Reduce button
+btnReducePlot.addEventListener('click', () => {
+  generateReduceShape();
+});
+
+// Step slider
+reduceStepSlider.addEventListener('input', () => {
+  reduceStepVal.textContent = parseFloat(reduceStepSlider.value).toFixed(2);
+  renderReducedShape();
+});
+
+// Method change
+reduceMethod.addEventListener('change', () => {
+  if (reduceShapeData) renderReducedShape();
+});
+
+// Dimension inputs change: update slider range
+reduceSourceDim.addEventListener('change', () => {
+  const src = parseInt(reduceSourceDim.value, 10);
+  const tgt = parseInt(reduceTargetDim.value, 10);
+  reduceStepSlider.min = tgt;
+  reduceStepSlider.max = src;
+  reduceStepSlider.value = src;
+  reduceStepVal.textContent = src.toFixed(2);
+  reduceStepDesc.textContent = `${src}D → ${tgt}D`;
+});
+
+reduceTargetDim.addEventListener('change', () => {
+  const src = parseInt(reduceSourceDim.value, 10);
+  const tgt = parseInt(reduceTargetDim.value, 10);
+  reduceStepSlider.min = tgt;
+  reduceStepDesc.textContent = `${src}D → ${tgt}D`;
+});
+
+// Auto-collapse animation
+reduceAnimateToggle.addEventListener('change', () => {
+  if (reduceAnimateToggle.checked) {
+    startReduceAnimation();
+  } else {
+    stopReduceAnimation();
+  }
+});
+
+function startReduceAnimation() {
+  if (isReduceAnimating) return;
+  isReduceAnimating = true;
+  const targetDim = parseInt(reduceTargetDim.value, 10);
+  const sourceDim = parseInt(reduceStepSlider.max, 10);
+  let direction = -1; // collapsing
+
+  function tick() {
+    let current = parseFloat(reduceStepSlider.value);
+    current += direction * 0.02;
+
+    if (current <= targetDim) {
+      current = targetDim;
+      direction = 1; // bounce back up
+    } else if (current >= sourceDim) {
+      current = sourceDim;
+      direction = -1; // collapse back down
+    }
+
+    reduceStepSlider.value = current;
+    reduceStepVal.textContent = current.toFixed(2);
+    renderReducedShape();
+    reduceAnimId = requestAnimationFrame(tick);
+  }
+
+  if (!reduceShapeData) generateReduceShape();
+  tick();
+}
+
+function stopReduceAnimation() {
+  isReduceAnimating = false;
+  if (reduceAnimId) {
+    cancelAnimationFrame(reduceAnimId);
+    reduceAnimId = null;
+  }
+}
