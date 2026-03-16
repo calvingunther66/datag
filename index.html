@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>N-Dimensional Graphing Calculator — Visualize Mathematics</title>
-  <meta name="description" content="An advanced N-dimensional graphing calculator. Plot 3D surfaces, parametric curves, 4D projections, hyperspheres, tesseracts, and N-dimensional slices." />
+  <title>N-Dimensional Lattice Cryptography — Visualize Encrypted Coordinate Space</title>
+  <meta name="description" content="An advanced N-Dimensional Lattice-Based Cryptography visualizer. Encode data into high-dimensional vectors, encrypt using orthogonal transformation matrices with Gaussian noise, and visualize the scrambled multi-dimensional space." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -19,8 +19,8 @@
     <aside id="sidebar">
       <header class="sidebar-header">
         <h1>
-          <span class="logo-icon">∫</span>
-          <span>Graph<span class="accent">ND</span></span>
+          <span class="logo-icon">▨</span>
+          <span>Matrix<span class="accent">LWE</span></span>
         </h1>
         <button id="sidebar-toggle" aria-label="Toggle sidebar">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M13 4L7 10L13 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -32,16 +32,16 @@
         <section class="panel-section">
           <label class="section-label">Graph Type</label>
           <div class="segmented-control segmented-control-wrap" id="graph-type-control">
-            <button class="seg-btn active" data-type="explicit">z = f(x,y)</button>
+            <button class="seg-btn active" data-type="encrypt">Encrypt</button>
+            <button class="seg-btn" data-type="explicit">z = f(x,y)</button>
             <button class="seg-btn" data-type="parametric-surface">Param Surface</button>
             <button class="seg-btn" data-type="parametric-curve">Param Curve</button>
             <button class="seg-btn" data-type="nd">N-Dim</button>
-            <button class="seg-btn" data-type="encrypt">Encrypt</button>
           </div>
         </section>
 
         <!-- EQUATION INPUT -->
-        <section class="panel-section" id="explicit-input">
+        <section class="panel-section hidden" id="explicit-input">
           <label class="section-label">Equation</label>
           <div class="input-group">
             <span class="input-prefix">z =</span>
@@ -233,7 +233,7 @@
         </section>
 
         <!-- ENCRYPTION INPUT -->
-        <section class="panel-section hidden" id="encrypt-input">
+        <section class="panel-section" id="encrypt-input">
           <label class="section-label">Mode</label>
           <div class="segmented-control" id="encrypt-mode-control">
             <button class="seg-btn active" data-encmode="encrypt">Encrypt</button>
@@ -269,7 +269,12 @@
               <div class="enc-stat-row"><span>Original Size</span><span id="enc-size-display">—</span></div>
             </div>
 
-            <label class="section-label" style="margin-top:12px">Export</label>
+            <label class="section-label" style="margin-top:12px">Execution Log</label>
+            <div id="enc-terminal" class="terminal-log">
+              <div class="term-line dimmed">Ready for encryption sequence...</div>
+            </div>
+
+            <label class="section-label" style="margin-top:12px">Export Keys & Data</label>
             <div style="display:flex;gap:6px">
               <button id="btn-export-key" class="action-btn secondary-btn" style="flex:1" disabled>
                 Export Key

@@ -649,6 +649,31 @@ html, body {
   font-weight: 600;
 }
 
+.terminal-log {
+  background: #0f111a;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #a9b1d6;
+  min-height: 80px;
+  max-height: 150px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+.term-line {
+  margin-bottom: 4px;
+  word-wrap: break-word;
+}
+
+.term-line.dimmed { color: #565f89; }
+.term-line.success { color: #9ece6a; }
+.term-line.info { color: #7aa2f7; }
+.term-line.warning { color: #e0af68; }
+
 .file-drop-zone {
   position: relative;
   border: 2px dashed var(--input-border);

@@ -21,9 +21,12 @@ import {
   projectStepwise,
 } from './mathEngine.js';
 import {
-  generateKeySet,
-  encrypt,
-  decrypt,
+  harvestEntropy,
+  encodeVectorSpace,
+  decodeVectorSpace,
+  generateLatticeKeys,
+  encryptLBE,
+  decryptLBE,
   projectTo3D,
   exportKeySet,
   importKeySet,
@@ -274,7 +277,7 @@ const rangeVRow = $('range-v-row');
 const rangeTRow = $('range-t-row');
 
 // ——————— STATE ———————
-let currentType = 'explicit';
+let currentType = 'encrypt';
 let currentNDMode = 'slice';
 let currentEncMode = 'encrypt';
 let isAnimating = false;
@@ -893,32 +896,63 @@ encryptModeControl.addEventListener('click', (e) => {
   setEncryptMode(btn.dataset.encmode);
 });
 
+function logTerminal(msg, type = 'info') {
+  const term = $('enc-terminal');
+  if (!term) return;
+  const div = document.createElement('div');
+  div.className = `term-line ${type}`;
+  div.textContent = `> ${msg}`;
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+}
+
 // Encrypt button
-btnEncrypt.addEventListener('click', () => {
+btnEncrypt.addEventListener('click', async () => {
   clearError();
   const text = encDataInput.value;
   if (!text.trim()) { showError('Please enter text to encrypt.'); return; }
 
   const dims = parseInt(encDimensions.value, 10);
-  const chunkSize = parseInt(encChunkSize.value, 10);
+  const term = $('enc-terminal');
+  if (term) term.innerHTML = '';
 
   try {
-    // Generate key and encrypt
-    currentKeySet = generateKeySet({ dimensions: dims, chunkSize });
-    currentEncryptedData = encrypt(text, currentKeySet);
+    logTerminal(`Initiating Lattice-Based LWE Encryption Sequence...`, 'info');
+    
+    // 1. Harvest Entropy
+    logTerminal(`Harvesting dynamic entropy (LBE) for seed generation...`, 'dimmed');
+    const entropy = await harvestEntropy();
+    logTerminal(`Derived deterministic seed: [${entropy.fingerprint}]`, 'success');
+    
+    // 2. Encode Vector Space
+    logTerminal(`Encoding plaintext into ${dims}-dimensional vector space...`, 'dimmed');
+    const encodedVectors = encodeVectorSpace(text, dims);
+    logTerminal(`Encoded into matrix of shape (${encodedVectors.length}, ${dims})`, 'success');
+
+    // 3. Generate Keys
+    logTerminal(`Generating Orthogonal Transformation Matrix (Public Key Q)...`, 'dimmed');
+    currentKeySet = generateLatticeKeys(dims, entropy.seed, entropy.fingerprint);
+    logTerminal(`Generated Public Key Q and Private Trapdoor Q^T`, 'success');
+
+    // 4. Encrypt (LWE)
+    logTerminal(`Applying Transformation Matrix and injecting Gaussian noise...`, 'warning');
+    currentEncryptedData = encryptLBE(encodedVectors, currentKeySet);
+    
+    logTerminal(`Encryption complete. Scattered ${currentEncryptedData.points.length} vectors in ${dims}D space.`, 'success');
 
     // Update status display
     encStatus.classList.remove('hidden');
     encFingerprint.textContent = currentKeySet.fingerprint;
     encDimsDisplay.textContent = dims.toLocaleString();
-    encPointsDisplay.textContent = currentEncryptedData.metadata.numChunks.toLocaleString();
-    encSizeDisplay.textContent = `${currentEncryptedData.metadata.originalLength} bytes`;
+    encPointsDisplay.textContent = currentEncryptedData.points.length.toLocaleString();
+    encSizeDisplay.textContent = `${text.length} bytes`;
 
     // Enable export buttons
     btnExportKey.disabled = false;
     btnExportData.disabled = false;
 
     // Visualize: project the N-D points to 3D
+    logTerminal(`Projecting ${dims}D scattered points down to 3D for visualization...`, 'dimmed');
     const proj = projectTo3D(
       currentEncryptedData.points,
       dims,
@@ -931,8 +965,13 @@ btnEncrypt.addEventListener('click', () => {
     const sizes = new Float32Array(numPts);
 
     for (let i = 0; i < numPts; i++) {
-      const t = proj.pointIndices[i];
+      // High dimensional coloring relative to extra dimensions
+      const pt = currentEncryptedData.points[i];
+      let extra = 0;
+      for (let d = 3; d < dims; d++) extra += Math.abs(pt[d] || 0);
+      const t = (extra % 10) / 10;
       const [r, g, b] = samplePalette(renderer.palette, t);
+      
       colors[i * 3] = r;
       colors[i * 3 + 1] = g;
       colors[i * 3 + 2] = b;
@@ -940,9 +979,11 @@ btnEncrypt.addEventListener('click', () => {
     }
 
     renderer.renderPointCloud({ positions: proj.positions, colors, sizes });
+    logTerminal(`Visualization active. Rotate to inspect the data manifold.`, 'info');
 
   } catch (e) {
     showError(e.message || 'Encryption failed');
+    logTerminal(`Error: ${e.message}`, 'warning');
   }
 });
 
@@ -1039,11 +1080,25 @@ btnDecrypt.addEventListener('click', () => {
     return;
   }
 
+  const term = $('enc-terminal');
+  if (term && currentEncMode === 'decrypt') {
+    term.innerHTML = '';
+  }
+
   try {
-    const result = decrypt(decEncryptedData, decKeySet);
+    if (term) logTerminal(`Initiating Lattice-Based LWE Decryption Sequence...`, 'info');
+    if (term) logTerminal(`Applying Private Trapdoor (Transpose of Q)...`, 'dimmed');
+    
+    // Reverse Transformation
+    const result = decryptLBE(decEncryptedData, decKeySet);
+    
+    if (term) logTerminal(`Original data vector recovery successful.`, 'success');
+    if (term) logTerminal(`Filtered Gaussian noise bounds and decoded ASCII bytes.`, 'success');
+    
     encDataOutput.value = result;
   } catch (e) {
     showError('Decryption failed: ' + e.message);
+    if (term) logTerminal(`Error: ${e.message}`, 'warning');
   }
 });
 
