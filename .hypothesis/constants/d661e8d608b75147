@@ -1,0 +1,4 @@
+# file: /home/calvingunther66/datag/run_fuzzer.py
+# hypothesis_version: 6.151.9
+
+[b'\x00', b'chain_salt', b'ratchet_step', b'sensor_mix', b'\xff', 0.0, 200, 256, 400, 500, 512, 4096, 9000, 12289, 100000, 500000, 2000000, '\x1b[0m', '\x1b[1m', '  Offending inputs:', '  Stack trace:', '1', 'CSR_HARDENED', 'CSR_VULNERABLE', 'FFT_MUL_HARDENED', 'FFT_MUL_VULNERABLE', 'HANG/TIMEOUT', 'HKDF_RATCHET', 'KMP_AFFINITY', 'MAILBOX_HARDENED', 'OMP_NUM_THREADS', 'VULNERABLE', '__main__', 'a', 'ambient_len', 'b', 'chain_key_hex', 'ciphertext_b64', 'ct_len', 'device_id', 'disabled', 'exception', 'inf', 'inputs', 'latin-1', 'message', 'n_steps', 'raw_json_preview', 'replace', 'rp[:5]', 'target', 'traceback', 'x', '{}']
