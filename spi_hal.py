@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 # Try to import the Linux SPI library
 try:
-    import spidev
+    import spidev  # type: ignore
     SPI_AVAILABLE = True
 except ImportError:
     logger.warning("Linux 'spidev' missing or not running on a Raspberry Pi / embedded board.")
@@ -84,7 +84,7 @@ class SPIMaster:
         if not self._mock:
             self.spi.xfer3(list(payload))
         else:
-            self._mock_write(addr, payload[2:])
+            self._mock_write(addr, payload[2:])  # pyre-ignore
 
     def read_reg(self, addr: int) -> int:
         """Reads a single 16-bit word from a specific address."""
@@ -123,7 +123,7 @@ class SPIMaster:
             raw_bytes = self._mock_read(start_addr, length_words * 2)
             
         # Unpack back to int array
-        return [struct.unpack(">H", raw_bytes[i:i+2])[0] for i in range(0, len(raw_bytes), 2)]
+        return [struct.unpack(">H", raw_bytes[i:i+2])[0] for i in range(0, len(raw_bytes), 2)]  # pyre-ignore
 
     def close(self):
         if not self._mock:
@@ -228,7 +228,7 @@ async def _run_hal_test():
     try:
         res_a, res_b = await engine.compute_butterfly(test_a, test_b)
         logger.info(f"Successfully retrieved array outputs! Out_A length: {len(res_a)}")
-        logger.info(f"Sample Output A[0:5] = {res_a[:5]}")
+        logger.info(f"Sample Output A[0:5] = {res_a[:5]}")  # pyre-ignore
     finally:
         spi.close()
 
